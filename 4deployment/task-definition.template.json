@@ -1,0 +1,33 @@
+{
+  "family": "tgbot-${DEPLOY_ENV}",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "${EXECUTION_ROLE_ARN}",
+  "taskRoleArn": "${TASK_ROLE_ARN}",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
+  "containerDefinitions": [
+    {
+      "name": "bot",
+      "image": "${IMAGE_URI}",
+      "essential": true,
+      "stopTimeout": 30,
+      "linuxParameters": { "initProcessEnabled": true },
+      "environment": [],
+      "secrets": [],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/tgbot-${DEPLOY_ENV}",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "bot",
+          "awslogs-multiline-pattern": "^\\d{4}-\\d{2}-\\d{2}"
+        }
+      }
+    }
+  ]
+}

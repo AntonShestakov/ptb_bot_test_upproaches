@@ -1,0 +1,7 @@
+# Exclude everything, then allow only what the image needs.
+# This also guarantees .env, tests/, .git etc. never end up in the image.
+*
+!bot
+!requirements.txt
+**/__pycache__
+**/*.pyc

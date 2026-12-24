@@ -1,0 +1,127 @@
+name: Deploy
+
+# dev  branch -> DEV
+# main branch -> PROD
+# QAT (or any env) can be deployed manually: Actions -> Deploy -> Run workflow
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev, qat, prod]
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      env: ${{ steps.pick.outputs.env }}
+    steps:
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          INPUT_ENV: ${{ inputs.environment }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "env=$INPUT_ENV" >> "$GITHUB_OUTPUT"
+          elif [ "$BRANCH" = "main" ]; then
+            echo "env=prod" >> "$GITHUB_OUTPUT"
+          else
+            echo "env=dev" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    # Uses the GitHub Environment of the same name: its variables (AWS_ROLE_ARN)
+    # and its protection rules (e.g. required reviewers for prod).
+    environment: ${{ needs.prepare.outputs.env }}
+    # Telegram polling allows only one running instance per bot token,
+    # so never run two deploys of the same environment at once.
+    concurrency:
+      group: deploy-${{ needs.prepare.outputs.env }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write   # needed for OIDC login to AWS
+      contents: read
+    env:
+      DEPLOY_ENV: ${{ needs.prepare.outputs.env }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE_URI="${REGISTRY}/tgbot-${DEPLOY_ENV}:${GITHUB_SHA}"
+          docker build -t "$IMAGE_URI" .
+          docker push "$IMAGE_URI"
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+
+      - name: Render task definition
+        run: |
+          set -euo pipefail
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          export EXECUTION_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/tgbot-${DEPLOY_ENV}-execution"
+          export TASK_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/tgbot-${DEPLOY_ENV}-task"
+
+          # 1) Non-secret settings: deploy/env/<env>.env -> container "environment"
+          ENVIRONMENT="$(tr -d '\r' < "deploy/env/${DEPLOY_ENV}.env" \
+            | { grep -vE '^[[:space:]]*(#|$)' || true; } \
+            | jq -R -s -c 'split("\n") | map(select(length > 0)) | map(index("=") as $i | {name: .[:$i], value: .[$i+1:]})')"
+
+          # 2) Secrets: every SSM parameter under /tgbot/<env>/ becomes an env var
+          #    named after the last path segment. Values are NOT read here;
+          #    ECS injects them at container start.
+          SECRETS="$(aws ssm get-parameters-by-path --path "/tgbot/${DEPLOY_ENV}/" --output json \
+            | jq -c '[.Parameters[] | {name: (.Name | split("/") | last), valueFrom: .Name}]')"
+          if [ "$(jq length <<< "$SECRETS")" -eq 0 ]; then
+            echo "::error::No SSM parameters found under /tgbot/${DEPLOY_ENV}/"
+            exit 1
+          fi
+
+          envsubst '${DEPLOY_ENV} ${EXECUTION_ROLE_ARN} ${TASK_ROLE_ARN} ${IMAGE_URI} ${AWS_REGION}' \
+            < deploy/task-definition.template.json \
+            | jq --argjson env "$ENVIRONMENT" --argjson secrets "$SECRETS" \
+                '.containerDefinitions[0].environment = $env | .containerDefinitions[0].secrets = $secrets' \
+            > task-definition.json
+
+          echo "Plain variables:  $(jq -r '[.containerDefinitions[0].environment[].name] | join(", ")' task-definition.json)"
+          echo "Secret variables: $(jq -r '[.containerDefinitions[0].secrets[].name] | join(", ")' task-definition.json)"
+
+      - name: Deploy to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: task-definition.json
+          cluster: tgbot-${{ env.DEPLOY_ENV }}
+          service: tgbot-${{ env.DEPLOY_ENV }}
+          wait-for-service-stability: true
+          wait-for-minutes: 10
+
+      # The service is created with desired count 0 (no image existed yet).
+      # After the first successful deploy this switches it on; later it is a no-op.
+      - name: Ensure service is running
+        run: |
+          aws ecs update-service --cluster "tgbot-${DEPLOY_ENV}" --service "tgbot-${DEPLOY_ENV}" --desired-count 1 > /dev/null
+          aws ecs wait services-stable --cluster "tgbot-${DEPLOY_ENV}" --services "tgbot-${DEPLOY_ENV}"

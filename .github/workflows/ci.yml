@@ -1,3 +1,6 @@
+# ci.yml is the test pipeline.
+# It installs dependencies and runs tests/units and tests/integrations.
+# It runs on every pull request to dev or main, and deploy.yml also calls it, so nothing deploys without passing tests.
 name: CI
 
 on:

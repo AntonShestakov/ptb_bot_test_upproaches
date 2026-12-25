@@ -1,3 +1,11 @@
+#deploy.yml is the deployment pipeline. On a push to dev or main, it:
+#   runs the tests,
+#   builds the Docker image and pushes it to AWS,
+#   assembles the ECS task definition from the env file and the secrets, and
+#   rolls out the new version.
+#
+#It also supports manual runs, which is how you deploy QAT.
+
 name: Deploy
 
 # dev  branch -> DEV

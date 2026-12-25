@@ -1,3 +1,7 @@
+# Dockerfile is the recipe for the image that runs the  bot.
+# It installs requirements.txt, copies only bot/, and starts the bot as a non-root user.
+# It sits at the root because the build needs access to both bot/ and requirements.txt.
+
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \

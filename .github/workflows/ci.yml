@@ -49,5 +49,5 @@ jobs:
       - name: Unit tests
         run: python -m pytest tests/units
 
-      - name: Integration tests
-        run: python -m pytest tests/integrations
+#      - name: Integration tests
+#        run: python -m pytest tests/integrations

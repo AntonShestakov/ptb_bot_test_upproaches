@@ -164,6 +164,10 @@ Resources:
                   - ecr:UploadLayerPart
                   - ecr:CompleteLayerUpload
                   - ecr:PutImage
+                  # docker push also reads: it checks whether the manifest/layers
+                  # already exist (HEAD request) and may reuse existing layers.
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
                 Resource: !GetAtt Repository.Arn
               - Sid: EcsRegisterTaskDefinition
                 Effect: Allow

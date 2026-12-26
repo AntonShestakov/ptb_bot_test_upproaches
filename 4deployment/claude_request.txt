@@ -1,0 +1,13 @@
+I have a Python Telegram bot stored on GitHub with the following catalogue structure:
+/bot/ ---- bot code
+/tests/integrations -- tests
+/tests/units
+.env --- configuration parameters, environment-specific (DEV, QAT, PROD), set of secret and non-secret parameters
+requirements.txt
+requirements-dev.txt
+
+There are two main branches: main, dev
+I need a step-by-step description and files - how to implement and configure CI/CD to AWS upon merge to main and dev, respectively
+Deployed should be only source code from /bot with designated remaining .env files
+Assuming to use AWS ECS and need an approach for reading console-written log messages
+I have an AWS account, and that's it. No database integration needed

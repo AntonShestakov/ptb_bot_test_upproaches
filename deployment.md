@@ -20,12 +20,15 @@ AWS CloudShell (the terminal icon in the AWS console) works well for the command
 This is required: a token can only be polled by one running instance, so DEV and PROD can't share one. The service is also set to stop the old task before starting the new one, which avoids Telegram "Conflict" errors during deploys.
 3. Create the **AWS resources** (run once, in the region you want to use):
 ```commandline
-aws cloudformation deploy --stack-name github-oidc \
-  --template-file infra/github-oidc.yaml
+aws cloudformation deploy --stack-name github-oidc --template-file infra/github-oidc.yaml
 
-aws ec2 describe-vpcs --filters Name=is-default,Values=true --query "Vpcs[0].VpcId"
-aws ec2 describe-subnets --filters Name=vpc-id,Values=<VPC_ID> --query "Subnets[].SubnetId"
+# Returns <VPC_ID>
+aws ec2 describe-vpcs --filters Name=is-default,Values=true --query "Vpcs[0].VpcId" 
+# Returns <SUBNET_1>,<SUBNET_2>
+aws ec2 describe-subnets --filters Name=vpc-id,Values=<VPC_ID> --query "Subnets[].SubnetId" 
 
+# Use <SUBNET_1>,<SUBNET_2> as "<SUBNET_1>,<SUBNET_2>"
+# <OWNER>/<REPO> = from github url
 aws cloudformation deploy --stack-name tgbot-dev \
   --template-file infra/bot-environment.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
@@ -36,7 +39,7 @@ aws cloudformation deploy --stack-name tgbot-dev \
 Repeat the last command with `EnvName=prod` and the stack name `tgbot-prod`, and with qat if you want it. If the account already has a GitHub OIDC provider, skip the first stack.
 4. Store the secrets in the SSM console (Parameter Store → Create parameter, type _SecureString_), for example `/tgbot/dev/TELEGRAM_BOT_TOKEN`. Repeat for each environment with its own bot token.
 5. **Configure GitHub:**
-- Create three Environments (_Settings → Environments_): `dev`, `qat` and `prod`.
+- Create three Environments on repository (_Settings → Environments_): `dev`, `qat` and `prod`.
 - In each, add the variable `AWS_ROLE_ARN`, using `DeployRoleArn` from that environment's stack outputs (`aws cloudformation describe-stacks --stack-name tgbot-dev --query "Stacks[0].Outputs"`).
 - Add a repo-level variable AWS_REGION.
 - On prod, add yourself as a required reviewer if you want an approval step.

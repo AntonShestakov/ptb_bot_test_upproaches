@@ -27,7 +27,7 @@ aws ec2 describe-vpcs --filters Name=is-default,Values=true --query "Vpcs[0].Vpc
 # Returns <SUBNET_1>,<SUBNET_2>
 aws ec2 describe-subnets --filters Name=vpc-id,Values=<VPC_ID> --query "Subnets[].SubnetId" 
 
-# Use <SUBNET_1>,<SUBNET_2> as "<SUBNET_1>,<SUBNET_2>"
+# Use <SUBNET_1>,<SUBNET_2> as "<SUBNET_1>,<SUBNET_2>" and it shold be subnets with an access to the Internet
 # <OWNER>/<REPO> = from github url
 aws cloudformation deploy --stack-name tgbot-dev \
   --template-file infra/bot-environment.yaml \

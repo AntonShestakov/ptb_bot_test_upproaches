@@ -27,7 +27,7 @@ aws ec2 describe-vpcs --filters Name=is-default,Values=true --query "Vpcs[0].Vpc
 # Returns <SUBNET_1>,<SUBNET_2>
 aws ec2 describe-subnets --filters Name=vpc-id,Values=<VPC_ID> --query "Subnets[].SubnetId" 
 
-# Use <SUBNET_1>,<SUBNET_2> as "<SUBNET_1>,<SUBNET_2>"
+# Use <SUBNET_1>,<SUBNET_2> as "<SUBNET_1>,<SUBNET_2>" and it shold be subnets with an access to the Internet
 # <OWNER>/<REPO> = from github url
 aws cloudformation deploy --stack-name tgbot-dev \
   --template-file infra/bot-environment.yaml \
@@ -88,3 +88,28 @@ A deploy causes a few seconds of downtime while the old task stops and the new o
 Check current AWS pricing, and note that unused environments can be stopped by setting the service's desired count to 0.
 - **Pinning versions:** the workflows use version tags like `@v4`. For stricter supply-chain safety, pin them to commit SHAs.
 - **Custom KMS key:** if you encrypt SSM parameters with your own KMS key instead of the default, add `kms:Decrypt` for that key to the execution role (there's a comment marking the spot).
+
+## Manage the task 
+Set the service's desired task count to 0. This **stops** the task, so Fargate charges stop, and it keeps everything else in place.
+```commandline
+aws ecs update-service --cluster tgbot-dev --service tgbot-dev --desired-count 0
+```
+In the console, the equivalent is ECS → Clusters → tgbot-dev → Services → tgbot-dev → Update → set Desired tasks to 0.
+  
+To **start** it again, set the count back to 1:  
+```commandline
+aws ecs update-service --cluster tgbot-dev --service tgbot-dev --desired-count 1
+```
+
+## If you no need dev for a long time
+Remove the whole environment:
+1. Delete the images, because CloudFormation can't delete a repository that still has them:
+```commandline
+aws ecr batch-delete-image --repository-name tgbot-dev \
+  --image-ids "$(aws ecr list-images --repository-name tgbot-dev --query 'imageIds[*]' --output json)"
+```
+2. Delete the stack:
+```commandline
+aws cloudformation delete-stack --stack-name tgbot-dev
+```
+This removes the cluster, service, roles, repository and log group. It does not delete your SSM secrets. To bring dev back, redeploy the stack with the same command as before and run the workflow.

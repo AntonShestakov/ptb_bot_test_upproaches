@@ -94,8 +94,8 @@ jobs:
           export EXECUTION_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/tgbot-${DEPLOY_ENV}-execution"
           export TASK_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/tgbot-${DEPLOY_ENV}-task"
 
-          # 1) Non-secret settings: deploy/env/<env>.env -> container "environment"
-          ENVIRONMENT="$(tr -d '\r' < "deploy/env/${DEPLOY_ENV}.env" \
+          # 1) Non-secret settings: env/<env>.env -> container "environment"
+          ENVIRONMENT="$(tr -d '\r' < "env/${DEPLOY_ENV}.env" \
             | { grep -vE '^[[:space:]]*(#|$)' || true; } \
             | jq -R -s -c 'split("\n") | map(select(length > 0)) | map(index("=") as $i | {name: .[:$i], value: .[$i+1:]})')"
 

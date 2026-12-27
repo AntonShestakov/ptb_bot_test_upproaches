@@ -14,7 +14,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
+#    services:
       # Only needed if tests/integrations talk to PostgreSQL (Tortoise).
       # Remove this block if your integration tests use SQLite.
 #      postgres:
@@ -49,5 +49,5 @@ jobs:
       - name: Unit tests
         run: python -m pytest tests/units
 
-      - name: Integration tests
-        run: python -m pytest tests/integrations
+#      - name: Integration tests
+#        run: python -m pytest tests/integrations

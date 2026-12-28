@@ -101,7 +101,7 @@ To **start** it again, set the count back to 1:
 aws ecs update-service --cluster tgbot-dev --service tgbot-dev --desired-count 1
 ```
 
-## If you no need dev for a long time
+## If no need dev for a long time
 Remove the whole environment:
 1. Delete the images, because CloudFormation can't delete a repository that still has them:
 ```commandline

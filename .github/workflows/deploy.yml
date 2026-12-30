@@ -6,14 +6,15 @@
 #
 #It also supports manual runs, which is how you deploy QAT.
 
-name: Deploy
+name: Deploy to AWS ECS
 
 # dev  branch -> DEV
 # main branch -> PROD
 # QAT (or any env) can be deployed manually: Actions -> Deploy -> Run workflow
 on:
   push:
-    branches: [dev, main]
+    #branches: [dev, main]
+    branches: [dev]
   workflow_dispatch:
     inputs:
       environment:

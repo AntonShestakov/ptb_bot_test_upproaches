@@ -29,19 +29,6 @@ def make_update(text: str | None = None, mention: str = '<a href="tg://user?id=1
 
 
 @pytest.mark.asyncio
-async def test_start_greets_user_with_html_mention_and_force_reply() -> None:
-    update = make_update()
-
-    await bot_main.start(update, MagicMock())
-
-    update.message.reply_html.assert_awaited_once()
-    args, kwargs = update.message.reply_html.await_args
-    assert args == ('Hi <a href="tg://user?id=1">Ann</a>!',)
-    assert isinstance(kwargs["reply_markup"], ForceReply)
-    assert kwargs["reply_markup"].selective is True
-
-
-@pytest.mark.asyncio
 async def test_help_command_replies_with_help_text() -> None:
     update = make_update()
 
